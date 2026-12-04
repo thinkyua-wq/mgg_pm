@@ -722,8 +722,21 @@ function renderSbox(){const el=document.getElementById('sbox');const t=new Date(
   <div class="r"><span>선택 주차</span><b>${esc(WEEK)}</b></div>
   <div class="r"><span>저장 상태</span><span class="${DIRTY?'ng':'ok'}">${DIRTY?'미저장 변경':'변경 없음'}</span></div>
   <div class="r"><span>데이터</span><span class="${SRC==='클라우드'?'ok':'ng'}">${SRC} · ${esc(DATA.week||'')}</span></div>`;}
-function renderAll(){renderMenu();renderCal();renderSbox();setSaveSt();renderPage();}
+/* ───── 지난 주차 고정본 — 최신 주차보다 앞선 주차를 고르면 그 주차의 고객 명세까지 서버 고정본에서 받아 온다 ───── */
+const __WKF={};
+function applyFrozen(F){if(!F||!F.week)return;PRODS.forEach(p=>{const f=F[p];if(!f||!DATA[p])return;const sn=DATA[p].snaps=DATA[p].snaps||[];let x=sn.find(v=>v&&v.week===F.week);if(!x){x={week:F.week};sn.push(x);}
+    x.asOf=F.asOf||x.asOf;if(f.area)x.area=f.area;if(f.tot)x.tot=f.tot;x.cust=f.cust||[];x.frozen=1;delete x._ariFix;delete x._ariBad;delete x._ariRebuilt;});window.__kcMC=null;}
+function reqFrozen(wk,main){if(__WKF[wk])return false;__WKF[wk]='loading';
+  jsonp(CLOUD_URL+'?action=week&w='+wk,j=>{if(j&&j.ok&&j.data&&j.data.week===wk){applyFrozen(j.data);__WKF[wk]='ok';}else __WKF[wk]='none';if(WEEK===wk||(!main&&wkPrevKey(WEEK)===wk)){syncMon();renderAll();}},()=>{__WKF[wk]='none';renderPage();},200000);return true;}
+function needFrozen(){try{if(!DATA||SRC!=='클라우드'||!DATA.week)return;const wk=WEEK;if(!(wk<DATA.week))return;let fired=false;
+    const snapOf=w=>PRODS.map(p=>((DATA[p]||{}).snaps||[]).find(v=>v&&v.week===w)).filter(Boolean);
+    if(!__WKF[wk]){if(snapOf(wk).some(x=>x.cust&&x.cust.length))__WKF[wk]='ok';else fired=reqFrozen(wk,true)||fired;}
+    else if(__WKF[wk]==='ok'&&!snapOf(wk).some(x=>x.cust&&x.cust.length)){__WKF[wk]='none';fired=true;}
+    const pw=wkPrevKey(wk);if(pw&&!__WKF[pw]){if(snapOf(pw).some(x=>x.area&&x.area.length))__WKF[pw]='ok';else fired=reqFrozen(pw,false)||fired;}   // 전주 대비용
+    if(fired)renderPage();}catch(e){}}
+function renderAll(){renderMenu();renderCal();renderSbox();setSaveSt();renderPage();needFrozen();}
 function renderPage(){const el=document.getElementById('page');const fn={cause:pageCause,kcfu:pageKcfu,hqreq:pageHqreq,exec:pageExec,bdplan:pageBdplan,wreport:pageWreport,wprev:pageWprev,wrrest:pageRest,stock:pageStock,progress:pageProgress,region:pageRegion,semconv:pageSemconv,eduweek:pageEdu,mktprice:pageMkt,compsurvey:pageComp,intro:pageIntro}[PAGE]||pagePlaceholder;try{el.innerHTML=fn();}catch(e){el.innerHTML=`<div class="empty">화면 생성 오류: ${esc(e.message)}</div>`;console.error(e);}
+  try{const fz=__WKF[WEEK];if((fz==='loading'||fz==='none')&&['wreport','wrrest','exec','progress','stock'].indexOf(PAGE)>=0){const b=document.createElement('div');b.setAttribute('data-notr','1');b.style.cssText='margin:0 0 12px;padding:9px 14px;background:#EEF3FA;border-left:4px solid #1668B8;border-radius:6px;font-size:13px;font-weight:600;color:#14284A';const w=WEEK.slice(5);b.textContent=fz==='loading'?(rqZh()?`正在读取 ${w} 固定数据…`:`${w} 고정 자료를 불러오는 중…`):(rqZh()?`${w} 无固定数据 — 客户明细类数字以最新周次为准`:`${w} 고정 자료 없음 — 고객 명세 기준 숫자(장기미구매·TOP 치과 등)는 최신 주차 값`);const hd=el.querySelector('.hd');if(hd&&hd.nextSibling)hd.parentNode.insertBefore(b,hd.nextSibling);else el.insertBefore(b,el.firstChild);}}catch(e){}
   try{const fb=window.__MONFB;if(fb&&['wreport','wrrest','exec','progress','stock'].indexOf(PAGE)>=0){const b=document.createElement('div');b.setAttribute('data-notr','1');b.style.cssText='margin:0 0 12px;padding:9px 14px;background:#FFF8E1;border-left:4px solid #c9a227;border-radius:6px;font-size:13px;font-weight:600;color:#6b4e00';b.textContent=rqZh()?`${fb.cal}月销量尚未录入文件 → 按 ${fb.use}月结算数据显示 · 本周增加 = ${fb.use}月销量较上周文件的增加`:`${fb.cal}월 판매 수량이 파일에 아직 없음 → ${fb.use}월 마감 기준으로 표시 · 금주 증가 = ${fb.use}월 수량의 전주 파일 대비 증가`;const hd=el.querySelector('.hd');if(hd&&hd.nextSibling)hd.parentNode.insertBefore(b,hd.nextSibling);else el.insertBefore(b,el.firstChild);}}catch(e){}
   el.querySelectorAll('textarea.nxw-t').forEach(autogrow);}
 function pagePlaceholder(){const m=MENU.flatMap(x=>x.kids?[x,...x.kids]:[x]).find(x=>x.id===PAGE)||{label:PAGE};
