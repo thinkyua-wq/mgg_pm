@@ -275,6 +275,7 @@ tr.fold-dtl .wlist{margin:0}
   <div class="topbar"><button class="nav-btn" onclick="navToggle()">☰ 메뉴</button>
     <span class="st" id="saveSt">모든 항목 더블클릭 → 수정 · 자동저장</span>
     <button class="tb dark" onclick="cloudLoad(true,true)">🔄 데이터 업데이트</button>
+    <button class="tb blue" id="btnLock" data-notr="1" style="display:none" onclick="lockWeek()">📌 저장(고정)</button>
     <button class="tb blue" onclick="cloudSave()">클라우드 저장</button>
     <button class="tb" id="langBtn" data-notr="1" onclick="toggleLang()" title="한국어 / 中文 전환">🌐 한/中</button>
   </div>
@@ -354,9 +355,10 @@ function cloudLoad(manual,force){
   else if(manual)toast('클라우드 데이터 불러오는 중…');
   jsonp(CLOUD_URL+(force?'?nocache=1':''),p=>{
     if(!(p&&p.BD&&p.BD.area&&p.BD.area.length)){if(manual)toast('클라우드 응답 형식 오류 — 내장 데이터 유지');return;}
-    DATA=p;SRC='클라우드';try{sessionStorage.setItem('mgi_g2_cloud',JSON.stringify(p));}catch(e){}
+    DATA=p;SRC='클라우드';if(p.locks)LOCKS=p.locks;try{sessionStorage.setItem('mgi_g2_cloud',JSON.stringify(p));}catch(e){}
     initPeriod(p.week);renderAll();if(manual)toast('클라우드 반영: '+(p.week||'')+' · '+(p.asOf||''));
   },why=>{if(manual)toast('클라우드 연결 실패('+why+') — 내장 데이터로 표시');renderSbox();if(!manual&&!force&&!cloudLoad._re){cloudLoad._re=1;setTimeout(()=>cloudLoad(false),30000);}},force?240000:(manual?90000:120000));
+  loadLocks();
   // 편집내역
   jsonp(CLOUD_URL+'?action=loadpatch&key='+EDIT_KEY,j=>{const d=j&&(j.data||j.memo||j);try{kcckMerge(d&&d.kcck);}catch(e){}const p=d&&d.patches;if(p&&typeof p==='object'){let add=0;Object.keys(p).forEach(k=>{if(k==='*|rqpin')return;const led=(k.indexOf('*|hqreq|')===0);if(!(k in EDITS)){EDITS[k]=p[k];add++;}else if(led&&EDITS[k]!==p[k]&&!rqOwner()){EDITS[k]=p[k];add++;}});if(add){try{localStorage.setItem('mgi_g2_edits_v1',JSON.stringify(EDITS));}catch(e){}renderPage();}if(d.mgoal){MGOAL=d.mgoal;renderPage();}setSaveSt();}},()=>{},20000);
 }
@@ -726,15 +728,29 @@ function renderSbox(){const el=document.getElementById('sbox');const t=new Date(
 const __WKF={};
 function applyFrozen(F){if(!F||!F.week)return;PRODS.forEach(p=>{const f=F[p];if(!f||!DATA[p])return;const sn=DATA[p].snaps=DATA[p].snaps||[];let x=sn.find(v=>v&&v.week===F.week);if(!x){x={week:F.week};sn.push(x);}
     x.asOf=F.asOf||x.asOf;if(f.area)x.area=f.area;if(f.tot)x.tot=f.tot;x.cust=f.cust||[];x.frozen=1;delete x._ariFix;delete x._ariBad;delete x._ariRebuilt;});window.__kcMC=null;}
-function reqFrozen(wk,main){if(__WKF[wk])return false;__WKF[wk]='loading';
-  jsonp(CLOUD_URL+'?action=week&w='+wk,j=>{if(j&&j.ok&&j.data&&j.data.week===wk){applyFrozen(j.data);__WKF[wk]='ok';}else __WKF[wk]='none';if(WEEK===wk||(!main&&wkPrevKey(WEEK)===wk)){syncMon();renderAll();}},()=>{__WKF[wk]='none';renderPage();},200000);return true;}
+const __WKP={};   // 전주 대비용(집계만 있으면 됨) 요청 상태 — 고객 명세용(__WKF)과 따로 관리
+function reqFrozen(wk,ST,main){if(ST[wk])return false;ST[wk]='loading';if(__WKF[wk]==='loading'&&ST!==__WKF)return false;
+  jsonp(CLOUD_URL+'?action=week&w='+wk,j=>{const ok=!!(j&&j.ok&&j.data&&j.data.week===wk);if(ok)applyFrozen(j.data);ST[wk]=ok?'ok':'none';if(!main&&ok&&!__WKF[wk])__WKF[wk]='ok';if(WEEK===wk||wkPrevKey(WEEK)===wk){syncMon();renderAll();}},()=>{ST[wk]='none';renderPage();},200000);return true;}
 function needFrozen(){try{if(!DATA||SRC!=='클라우드'||!DATA.week)return;const wk=WEEK;if(!(wk<DATA.week))return;let fired=false;
     const snapOf=w=>PRODS.map(p=>((DATA[p]||{}).snaps||[]).find(v=>v&&v.week===w)).filter(Boolean);
-    if(!__WKF[wk]){if(snapOf(wk).some(x=>x.cust&&x.cust.length))__WKF[wk]='ok';else fired=reqFrozen(wk,true)||fired;}
-    else if(__WKF[wk]==='ok'&&!snapOf(wk).some(x=>x.cust&&x.cust.length)){__WKF[wk]='none';fired=true;}
-    const pw=wkPrevKey(wk);if(pw&&!__WKF[pw]){if(snapOf(pw).some(x=>x.area&&x.area.length))__WKF[pw]='ok';else fired=reqFrozen(pw,false)||fired;}   // 전주 대비용
+    if(snapOf(wk).some(x=>x.cust&&x.cust.length))__WKF[wk]='ok';else{if(__WKF[wk]==='ok')__WKF[wk]='';fired=reqFrozen(wk,__WKF,true)||fired;}
+    const pw=wkPrevKey(wk);if(pw){if(snapOf(pw).some(x=>x.area&&x.area.length))__WKP[pw]='ok';else fired=reqFrozen(pw,__WKP,false)||fired;}   // 전주 대비용
     if(fired)renderPage();}catch(e){}}
-function renderAll(){renderMenu();renderCal();renderSbox();setSaveSt();renderPage();needFrozen();}
+/* ───── 주차 저장(고정) — 로그인한 담당자가 누르면 그 순간의 드라이브 파일 내용이 그 주차의 기준값으로 고정된다 ───── */
+let LOCKS={};
+function loadLocks(then){jsonp(CLOUD_URL+'?action=locks',j=>{if(j&&j.ok&&j.locks){LOCKS=j.locks;renderLock();}if(then)then();},()=>{if(then)then();},30000);}
+function renderLock(){const b=document.getElementById('btnLock');if(!b)return;const lk=LOCKS[WEEK];const w=WEEK.slice(5);const zh=rqZh();const own=rqOwner();
+  b.style.display=(own||lk)?'':'none';b.className='tb'+(lk?'':' blue');b.disabled=!own;b.style.opacity=own?'':'.75';
+  b.textContent=window.__lockBusy===WEEK?(zh?`${w} 处理中…`:`${w} 처리 중…`):(lk?(zh?`🔒 ${w} 已固定 (${String(lk).slice(5,10)})`:`🔒 ${w} 고정됨 (${String(lk).slice(5,10)})`):(zh?`📌 固定保存 ${w}`:`📌 ${w} 저장(고정)`));
+  b.title=lk?(own?'한 번 더 누르면 고정 해제':'이 주차는 고정 저장된 값입니다'):'이 주차의 현재 데이터를 고정값으로 저장 — 이후 파일이 바뀌어도 이 주차 숫자는 바뀌지 않음';}
+let __unlockArm='';
+function lockWeek(){const tk=rqTok();if(!tk){toast('Google 로그인 후 사용할 수 있습니다 (본사요청 처리대장 메뉴에서 로그인)');return;}const wk=WEEK;const was=!!LOCKS[wk];
+  if(was&&__unlockArm!==wk){__unlockArm=wk;toast(wk.slice(5)+' 고정을 해제하려면 5초 안에 한 번 더 누르세요');setTimeout(()=>{if(__unlockArm===wk)__unlockArm='';},5000);return;}
+  __unlockArm='';window.__lockBusy=wk;renderLock();toast(was?wk.slice(5)+' 고정 해제 중…':wk.slice(5)+' 데이터를 고정값으로 저장 중… (1분쯤 걸립니다)');
+  fetch(CLOUD_URL,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'lockweek',token:tk.t,w:wk,lock:!was})}).catch(()=>{});
+  let tries=0;const poll=()=>{tries++;loadLocks(()=>{const now=!!LOCKS[wk];if(now!==was){window.__lockBusy='';renderLock();toast(now?wk.slice(5)+' 고정 저장 완료 — 이후 이 주차 숫자는 바뀌지 않습니다':wk.slice(5)+' 고정을 해제했습니다');}
+      else if(tries<14)setTimeout(poll,8000);else{window.__lockBusy='';renderLock();toast('저장 확인이 되지 않습니다 — 잠시 뒤 다시 눌러 주세요 (로그인이 만료됐을 수 있습니다)');}});};setTimeout(poll,6000);}
+function renderAll(){renderMenu();renderCal();renderSbox();setSaveSt();renderPage();needFrozen();renderLock();}
 function renderPage(){const el=document.getElementById('page');const fn={cause:pageCause,kcfu:pageKcfu,hqreq:pageHqreq,exec:pageExec,bdplan:pageBdplan,wreport:pageWreport,wprev:pageWprev,wrrest:pageRest,stock:pageStock,progress:pageProgress,region:pageRegion,semconv:pageSemconv,eduweek:pageEdu,mktprice:pageMkt,compsurvey:pageComp,intro:pageIntro}[PAGE]||pagePlaceholder;try{el.innerHTML=fn();}catch(e){el.innerHTML=`<div class="empty">화면 생성 오류: ${esc(e.message)}</div>`;console.error(e);}
   try{const fz=__WKF[WEEK];if((fz==='loading'||fz==='none')&&['wreport','wrrest','exec','progress','stock'].indexOf(PAGE)>=0){const b=document.createElement('div');b.setAttribute('data-notr','1');b.style.cssText='margin:0 0 12px;padding:9px 14px;background:#EEF3FA;border-left:4px solid #1668B8;border-radius:6px;font-size:13px;font-weight:600;color:#14284A';const w=WEEK.slice(5);b.textContent=fz==='loading'?(rqZh()?`正在读取 ${w} 固定数据…`:`${w} 고정 자료를 불러오는 중…`):(rqZh()?`${w} 无固定数据 — 客户明细类数字以最新周次为准`:`${w} 고정 자료 없음 — 고객 명세 기준 숫자(장기미구매·TOP 치과 등)는 최신 주차 값`);const hd=el.querySelector('.hd');if(hd&&hd.nextSibling)hd.parentNode.insertBefore(b,hd.nextSibling);else el.insertBefore(b,el.firstChild);}}catch(e){}
   try{const fb=window.__MONFB;if(fb&&['wreport','wrrest','exec','progress','stock'].indexOf(PAGE)>=0){const b=document.createElement('div');b.setAttribute('data-notr','1');b.style.cssText='margin:0 0 12px;padding:9px 14px;background:#FFF8E1;border-left:4px solid #c9a227;border-radius:6px;font-size:13px;font-weight:600;color:#6b4e00';b.textContent=rqZh()?`${fb.cal}月销量尚未录入文件 → 按 ${fb.use}月结算数据显示 · 本周增加 = ${fb.use}月销量较上周文件的增加`:`${fb.cal}월 판매 수량이 파일에 아직 없음 → ${fb.use}월 마감 기준으로 표시 · 금주 증가 = ${fb.use}월 수량의 전주 파일 대비 증가`;const hd=el.querySelector('.hd');if(hd&&hd.nextSibling)hd.parentNode.insertBefore(b,hd.nextSibling);else el.insertBefore(b,el.firstChild);}}catch(e){}
@@ -966,8 +982,8 @@ function rqLogin(){if(__rqPoll){clearInterval(__rqPoll);__rqPoll=null;}
   toast('열린 창에서 Google 계정을 확인하고 「이 기기에 입력 허용」을 눌러 주세요');let tries=0;
   __rqPoll=setInterval(()=>{tries++;if(tries>90){clearInterval(__rqPoll);__rqPoll=null;toast('로그인 시간이 지났습니다 — 다시 시도해 주세요');return;}
     jsonp(CLOUD_URL+'?action=claim&n='+n,j=>{if(j&&j.ok&&j.token&&__rqPoll){clearInterval(__rqPoll);__rqPoll=null;try{localStorage.setItem('mgi_rq_tok',JSON.stringify({t:j.token,em:j.email||''}));}catch(e){}
-      toast('로그인했습니다 — 입력 가능');renderPage();}},()=>{});},2000);}
-function rqLogout(){try{localStorage.removeItem('mgi_rq_tok');}catch(e){}toast('로그아웃했습니다');renderPage();}
+      toast('로그인했습니다 — 입력 가능');renderPage();renderLock();}},()=>{});},2000);}
+function rqLogout(){try{localStorage.removeItem('mgi_rq_tok');}catch(e){}toast('로그아웃했습니다');renderPage();renderLock();}
 /* 열 때 한 번 서버에 권한이 아직 유효한지 확인 (서버 비밀키가 바뀌었거나 만료되면 보기 전용으로) */
 function rqVerify(){const o=rqTok();if(!o)return;try{jsonp(CLOUD_URL+'?action=rqcheck&tok='+encodeURIComponent(o.t),j=>{if(j&&j.ok===false){try{localStorage.removeItem('mgi_rq_tok');}catch(e){}try{renderPage();}catch(e){}}},()=>{});}catch(e){}}
 setTimeout(rqVerify,4000);
