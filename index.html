@@ -982,6 +982,9 @@ function pageRest(){const MB=model('BD'),MA=model('ARi');const AB=areaModel('BD'
   let h=`<div class="hd"><div><span class="tag">주간 실적 분석 보고</span><h1>1. 판매성과 — 본부·대리상·고객</h1><p>${WEEK} (${wkRange(WEEK)}) · 데이터 기준 ${esc(asOf)} · 주간 = 당월 누적의 스냅 간 증가분</p></div></div>`;
   /* 2 HQ 본부별 판매현황 */
   const m1=modeOf('hqm');const lab=MODES.find(x=>x[0]===m1)[1];
+  const rt=VIEWMODE.restTab||'hq';
+  h+=`<div class="tabs wrtabs">${[['hq','1 HQ 본부별 판매현황'],['dl','2 DEALER TOP3 대리상'],['cu','3 CUSTOMER 본부별 판매고객'],['li','LIST 판매고객 리스트']].map(([k,l])=>`<button class="${rt===k?'on':''}" onclick="VIEWMODE.restTab='${k}';const y=window.scrollY;renderPage();window.scrollTo(0,y)">${l}</button>`).join('')}</div>`;
+  if(rt==='hq'){
   h+=secH('1 HQ 본부별 판매현황 (수량)',`${lab} · ${noPrv(MB)&&m1==='wk'?'전주 스냅 없음 → 월별 값 표시':valBy(HB[HQS[0]],m1).lab}`,'',modeTabs('hqm'));
   const rows=HQS.map(hq=>({hq,b:valBy(HB[hq],m1),a:valBy(HA[hq],m1),B:HB[hq],A:HA[hq]})).sort((x,y)=>pct(y.b.a,y.b.t)-pct(x.b.a,x.b.t));
   const TB=rows.reduce((s,r)=>({a:s.a+r.b.a,t:s.t+r.b.t}),{a:0,t:0}),TA=rows.reduce((s,r)=>({a:s.a+r.a.a,t:s.t+r.a.t}),{a:0,t:0});
@@ -993,6 +996,7 @@ function pageRest(){const MB=model('BD'),MA=model('ARi');const AB=areaModel('BD'
     return {id:`hqs|${r.hq}`,cat:HQKO[r.hq],prod:null,title:`${lab} 판매현황 (BD+ARi)`,a:r.b.a+r.a.a,t:r.b.t+r.a.t,unit:'EA',footLabel:lab+' 달성(BD+ARi)',src:'명세 기준',
       note:`BD ${fmt0(r.b.a)}/${fmt0(r.b.t)}EA(${pct(r.b.a,r.b.t)}%) · ARi ${fmt0(r.a.a)}/${fmt0(r.a.t)}EA(${pct(r.a.a,r.a.t)}%) · 大区: ${ar}`,
       metrics:[{k:'BD '+lab,v:fmt0(r.b.a),sub:'/ '+fmt0(r.b.t)},{k:'ARi '+lab,v:fmt0(r.a.a),sub:'/ '+fmt0(r.a.t)},{k:'BD 연 누적',v:fmt0(r.B.sA),sub:pct(r.B.sA,r.B.sT)+'%'},{k:'ARi 연 누적',v:fmt0(r.A.sA),sub:pct(r.A.sA,r.A.sT)+'%'},{k:'진입치과',v:`${r.B.cumA}<small>/${r.B.cumT}</small>`,sub:`ARi ${r.A.cumA}/${r.A.cumT}`},{k:'장기미구매(BD)',v:fmt0(r.B.dead),sub:`${pct(r.B.dead,r.B.ent)}%`}]};}));
+  }else if(rt==='dl'){
   /* 2-1 DEALER */
   const m2=modeOf('dlm');const DL=dealerList(MB,MA,m2);const lab2=MODES.find(x=>x[0]===m2)[1];
   h+=secH('2 DEALER 판매수량 TOP3 대리상',`${lab2}${m2==='wk'&&!DL.hasWk?' · 치과별 주간 분해는 명세 스냅 2개부터 — 월별 값 표시':''} · 상위 3`,'',modeTabs('dlm'));
@@ -1003,6 +1007,7 @@ function pageRest(){const MB=model('BD'),MA=model('ARi');const AB=areaModel('BD'
     note:`${d.prov} · ${d.dso?'DSO':'일반'} · 하부 치과 ${d.hub}곳(신규 ${d.newc}) · ${lab2} ${fmt0(d.q)}EA (BD ${fmt0(d.bq)}${d.aq?' · ARi '+fmt0(d.aq):''}) · 연 누적 ${fmt0(d.y)}EA · 담당 ${d.owner}`,
     metrics:[{k:lab2+' 판매',v:fmt0(d.q),sub:'EA'},{k:'연 누적',v:fmt0(d.y),sub:'EA'},{k:'하부 치과',v:d.hub,sub:`신규 ${d.newc}`},{k:'본부 내 점유',v:pct(d.y,d.hqY)+'%'},{k:'영업담당',v:esc(d.owner),zh:true},{k:'TOP 하부',v:esc(d.top||'–'),zh:true}]})));
   /* 3 CUSTOMER */
+  }else if(rt==='cu'){
   h+=secH('3 CUSTOMER 본부별 판매고객 (진입치과)','연 목표 대비 누적 진입 · 전주대비 = 스냅 간 증가 · 본부 행을 누르면 大区별','');
   h+=`<div class="ov-wrap"><table class="ov-tbl"><thead><tr><th rowspan="2">本部 / 大区</th><th colspan="4">BD</th><th colspan="4">ARi</th></tr><tr><th class="n">목표</th><th class="n">누적고객</th><th>달성률</th><th class="n">전주대비</th><th class="n">목표</th><th class="n">누적고객</th><th>달성률</th><th class="n">전주대비</th></tr></thead><tbody>`;
   const cwB=lowest1(HQS,q=>[HB[q].cumA,HB[q].cumT]),cwA=lowest1(HQS,q=>[HA[q].cumA,HA[q].cumT]);   // 진입 달성률 최저 본부 1곳씩
@@ -1013,6 +1018,7 @@ function pageRest(){const MB=model('BD'),MA=model('ARi');const AB=areaModel('BD'
   h=foldLast(h,HQS.map(hq=>{const b=HB[hq],a=HA[hq];return {id:`cust|${hq}`,cat:HQKO[hq],prod:null,title:'판매고객(진입치과) 연 목표 관리',a:b.cumA+a.cumA,t:b.cumT+a.cumT,unit:'곳',tier:tierYear(b.cumA+a.cumA,b.cumT+a.cumT),tierHint:'연 경과일 대비 진입 진도',footLabel:'연 진입 달성(BD+ARi)',due:'12/31',src:'명세 기준',
     note:`BD ${b.cumA}/${b.cumT}곳(${pct(b.cumA,b.cumT)}%)${MB.snap.prv?` 전주 +${b.cumA-b.prvCumA}`:''} · ARi ${a.cumA}/${a.cumT}곳(${pct(a.cumA,a.cumT)}%)${MA.snap.prv?` 전주 +${a.cumA-a.prvCumA}`:''} · 당월 신규 BD ${b.mcA}/${b.mcT} · ARi ${a.mcA}/${a.mcT}`,
     metrics:[{k:'BD 누적/목표',v:`${b.cumA}<small>/${b.cumT}</small>`},{k:'ARi 누적/목표',v:`${a.cumA}<small>/${a.cumT}</small>`},{k:'BD 전주대비',v:MB.snap.prv?'+'+(b.cumA-b.prvCumA):'–'},{k:'ARi 전주대비',v:MA.snap.prv?'+'+(a.cumA-a.prvCumA):'–'},{k:'당월 신규 BD',v:`${b.mcA}<small>/${b.mcT}</small>`},{k:'당월 신규 ARi',v:`${a.mcA}<small>/${a.mcT}</small>`}]};}));
+  }else{
   /* LIST 판매고객(진입치과) 리스트 */
   h+=secH('LIST 판매고객 (진입치과) 리스트','본부·제품 중복선택 · 금년 수량 내림차순 · 10곳씩 표시','');
   {const allR=custDetail('BD').concat(custDetail('ARi')).filter(r=>r.ent);const pR=allR.filter(r=>selOn('ceP',r.p));const hc={};pR.forEach(r=>hc[r.hq]=(hc[r.hq]||0)+1);
@@ -1024,6 +1030,7 @@ function pageRest(){const MB=model('BD'),MA=model('ARi');const AB=areaModel('BD'
   li.slice((pg-1)*PG,pg*PG).forEach(r=>{h+=`<tr><td>${r.p}</td><td>${esc(r.ko)}</td><td>${esc(r.key)}</td><td style="text-align:left">${esc(r.name)}</td><td>${esc(r.owner)}</td><td style="text-align:left">${esc(r.dealer)}</td><td class="n" style="font-weight:800;${r.tot===0?'color:#c0392b':''}">${fmt0(r.tot)}</td><td class="n">${r.tot25?fmt0(r.tot25):'–'}</td><td>${r.lastMon?r.lastMon+'月':(r.tot25>0?"'"+(r.py||'25')+"年":'–')}</td></tr>`;});
   h+=`</tbody><tfoot><tr class="sum"><td colspan="6">합계 ${fmt0(li.length)}곳</td><td class="n">${fmt0(li.reduce((x,r)=>x+r.tot,0))}</td><td class="n">${fmt0(li.reduce((x,r)=>x+r.tot25,0))}</td><td></td></tr></tfoot></table></div>`;
   h+=pager('cePg',pg,pgN,li.length,PG);}
+  }
   return h+`<div class="foot-note" style="margin-top:14px">MGI PM · 주간보고 엑셀(客户开发现况 · 명세) 기준 · 데이터 ${SRC}</div>`;}
 
 /* ═══════════════ 본사요청 처리대장 ═══════════════
@@ -1354,6 +1361,9 @@ function pageStock(){const MB=model('BD'),MA=model('ARi');const AB=areaModel('BD
   const asOf=MB.snap.cur.asOf||'';
   let h=`<div class="hd"><div><span class="tag">주간 실적 분석 보고</span><h1>2. 장기미구매고객 — 진입 치과 중 ${deadRule()}</h1><p>${WEEK} (${wkRange(WEEK)}) · 데이터 기준 ${esc(asOf)} · 모수 = 진입 치과 · 목표 비중 30% 이하</p></div></div>`;
   /* 3-1 STOCK */
+  const stb=VIEWMODE.stockTab||'tbl';
+  h+=`<div class="tabs wrtabs">${[['tbl','STOCK 본부별 장기미구매'],['li','LIST 장기미구매 고객 리스트']].map(([k,l])=>`<button class="${stb===k?'on':''}" onclick="VIEWMODE.stockTab='${k}';const y=window.scrollY;renderPage();window.scrollTo(0,y)">${l}</button>`).join('')}</div>`;
+  if(stb==='tbl'){
   h+=secH('STOCK 장기미구매 고객',`진입 치과 중 ${deadRule()} · 모수 = 진입 치과 · 목표 비중 30% 이하`,'');
   h+=`<div class="ov-wrap"><table class="ov-tbl"><thead><tr><th rowspan="2">本部 / 大区</th><th colspan="3">통합</th><th colspan="3">BD</th><th colspan="3">ARi</th></tr><tr><th class="n">장기미구매</th><th class="n">진입 치과</th><th>비중</th><th class="n">장기미구매</th><th class="n">진입 치과</th><th>비중</th><th class="n">장기미구매</th><th class="n">진입 치과</th><th>비중</th></tr></thead><tbody>`;
   /* 비중이 가장 높은(문제) 본부 1곳씩 — 통합·BD·ARi 각각 진한 빨강 막대 + ★ */
@@ -1368,6 +1378,7 @@ function pageStock(){const MB=model('BD'),MA=model('ARi');const AB=areaModel('BD
     return {id:`stock|${hq}`,cat:HQKO[hq],prod:null,title:'장기미구매 고객 관리 (BD)',a:b.dead,t:b.ent,unit:'곳',pn:`${b.dead} / ${b.ent}곳 (비중 ${r}%)`,tier:tierLow(r,35,49),tierHint:'장기미구매 비중 (≤35% 좋음 · ≤49% 보통 · 50%↑ 위험)',footLabel:'장기미구매 비중',src:'명세 기준',
       note:`BD 장기미구매 ${b.dead}곳 / 진입 ${b.ent}곳 (${r}%)${worst?` · 최다 大区 ${worst.key} ${worst.dead}곳`:''}${f?` · 집중관리 담당 ${f.name} ${f.c}곳`:''} · ARi ${a.dead}/${a.ent}곳`,
       metrics:[{k:'BD 장기미구매',v:b.dead,sub:`${r}%`},{k:'ARi 장기미구매',v:a.dead,sub:`${pct(a.dead,a.ent)}%`},{k:'최다 大区',v:worst?esc(worst.key):'–',sub:worst?worst.dead+'곳':''},{k:'집중관리 담당',v:f?esc(f.name):'–',sub:f?f.c+'곳':'',zh:true},{k:'재구매 비중',v:pct(MB.H[hq].rep,b.ent)+'%'},{k:'목표',v:'≤30%'}]};}));
+  }else{
   /* LIST 장기미구매 고객 리스트 */
   h+=secH('LIST 장기미구매 고객 리스트','본부·제품 중복선택 · 금년 수량 오름차순 (0 = 금년 무발주 우선) · 10곳씩 표시','');
   const allRows=custDetail('BD').concat(custDetail('ARi')).filter(r=>r.dead);
@@ -1381,6 +1392,7 @@ function pageStock(){const MB=model('BD'),MA=model('ARi');const AB=areaModel('BD
   list.slice((pg-1)*PG,pg*PG).forEach(r=>{h+=`<tr><td>${r.p}</td><td>${esc(r.ko)}</td><td>${esc(r.key)}</td><td style="text-align:left">${esc(r.name)}</td><td>${esc(r.owner)}</td><td style="text-align:left">${esc(r.dealer)}</td><td class="n" style="font-weight:800;${r.tot===0?'color:#c0392b':''}">${r.tot}</td><td class="n">${r.tot25||'–'}</td><td>${r.lastMon?r.lastMon+'月':(r.tot25>0?"'"+(r.py||'25')+"年":'–')}</td></tr>`;});
   h+=`</tbody><tfoot><tr class="sum"><td colspan="6">합계 ${list.length}곳</td><td class="n">${list.reduce((x,r)=>x+r.tot,0)}</td><td class="n">${list.reduce((x,r)=>x+r.tot25,0)}</td><td></td></tr></tfoot></table></div>`;
   h+=pager('skPg',pg,pgN,list.length,PG);
+  }
   return h+`<div class="foot-note" style="margin-top:14px">MGI PM · 주간보고 엑셀(客户开发现况 · 명세) 기준 · 데이터 ${SRC}</div>`;}
 
 /* ───── 3. 영업진도현황 (독립 페이지) ───── */
@@ -1389,6 +1401,9 @@ function pageProgress(){const MB=model('BD'),MA=model('ARi');const AB=areaModel(
   const asOf=MB.snap.cur.asOf||'';
   let h=`<div class="hd"><div><span class="tag">주간 실적 분석 보고</span><h1>3. 영업진도현황 — 미구매(미진입) 고객 전환 관리</h1><p>${WEEK} (${wkRange(WEEK)}) · 데이터 기준 ${esc(asOf)} · 기확인(已确认)/확인중(跟进中)/의향중(有意向) · 모수 = 미구매 치과</p></div></div>`;
   /* 4 PROGRESS */
+  const ptb=VIEWMODE.progTab||'tbl';
+  h+=`<div class="tabs wrtabs">${[['tbl','PROGRESS 본부별 영업진도'],['li','LIST 진도상태별 고객 리스트']].map(([k,l])=>`<button class="${ptb===k?'on':''}" onclick="VIEWMODE.progTab='${k}';const y=window.scrollY;renderPage();window.scrollTo(0,y)">${l}</button>`).join('')}</div>`;
+  if(ptb==='tbl'){
   h+=secH('PROGRESS 영업진도현황','미구매(미진입) 고객 대상 · 기확인(已确认)/확인중(跟进中)/의향중(有意向) · 모수 = 미구매 치과','');
   const PB=progPrev('BD'),PA=progPrev('ARi');const Z0={'已确认':0,'跟进中':0,'有意向':0};const pwk=wkPrevKey(WEEK)||'';
   const pvLab=P=>P?`<span data-notr="1" style="font-weight:400;font-size:11px;opacity:.8"> · ${rqZh()?'较':'전주'} ${esc(P.week.slice(5))} ${rqZh()?'':'대비'}</span>`:'';
@@ -1405,8 +1420,9 @@ function pageProgress(){const MB=model('BD'),MA=model('ARi');const AB=areaModel(
   h=foldLast(h,HQS.map(hq=>{const b=HB[hq],a=HA[hq];const tot=pc(b.st)+pc(a.st),non=b.non+a.non;return {id:`prog|${hq}`,cat:HQKO[hq],prod:null,title:'영업진도 (미진입 고객 전환)',a:tot,t:non,unit:'곳',pn:`${tot} / ${non}곳 (진도관리 ${pct(tot,non)}%)`,tier:tierLow(100-pct(tot,non),30,60),tierHint:'미구매 치과 중 진도관리(기확인+확인중+의향중) 비중 (≥70% 좋음 · ≥40% 보통)',footLabel:'미구매 치과 중 진도관리 비중',src:'명세 기준',
     note:`BD 기확인 ${b.st['已确认']} · 확인중 ${b.st['跟进中']} · 의향중 ${b.st['有意向']} (미구매 ${b.non}곳) · ARi 기확인 ${a.st['已确认']} · 확인중 ${a.st['跟进中']} · 의향중 ${a.st['有意向']} (미구매 ${a.non}곳)`,
     metrics:[{k:'BD 기확인',v:b.st['已确认']},{k:'BD 확인중',v:b.st['跟进中']},{k:'BD 의향중',v:b.st['有意向']},{k:'ARi 기확인',v:a.st['已确认']},{k:'ARi 확인중',v:a.st['跟进中']},{k:'ARi 의향중',v:a.st['有意向']}]};}));
+  }else{
   /* LIST 진도상태별 고객 리스트 */
-  h+=secH('LIST 진도상태별 고객 리스트','본부·제품·상태 중복선택 · 기확인 → 확인중 → 의향중 순 정렬','');
+  h+=secH('LIST 진도상태별 고객 리스트','본부·제품·상태 중복선택 · 기확인 → 확인중 → 의향중 순 정렬 · 10곳씩 표시','');
   const STK={'已确认':'기확인','跟进中':'확인중','有意向':'의향중'};const STO=['已确认','跟进中','有意向'];
   const allP=custDetail('BD').concat(custDetail('ARi')).filter(r=>!r.ent&&STK[r.status]);
   const base=allP.filter(r=>selOn('pgP',r.p)&&selOn('pgSt',r.status));
@@ -1416,8 +1432,11 @@ function pageProgress(){const MB=model('BD'),MA=model('ARi');const AB=areaModel(
   h+=selChips('pgHq',HQS.map(q=>[q,HQKO[q]]),hqCnt2);
   const list2=base.filter(r=>selOn('pgHq',r.hq)).sort((a,b)=>STO.indexOf(a.status)-STO.indexOf(b.status)||HQS.indexOf(a.hq)-HQS.indexOf(b.hq)||(a.name<b.name?-1:1));
   h+=`<div class="ov-wrap"><table class="ov-tbl"><thead><tr><th>상태</th><th>제품</th><th>본부</th><th>大区</th><th>치과명</th><th>담당</th><th>대리상</th></tr></thead><tbody>`;
-  list2.forEach(r=>{h+=`<tr><td style="font-weight:800">${STK[r.status]}</td><td>${r.p}</td><td>${esc(r.ko)}</td><td>${esc(r.key)}</td><td style="text-align:left">${esc(r.name)}</td><td>${esc(r.owner)}</td><td style="text-align:left">${esc(r.dealer)}</td></tr>`;});
+  const PG2=10,pgN2=Math.max(1,Math.ceil(list2.length/PG2));const pg2=Math.min(pgN2,Math.max(1,VIEWMODE.pgPg||1));VIEWMODE.pgPg=pg2;
+  list2.slice((pg2-1)*PG2,pg2*PG2).forEach(r=>{h+=`<tr><td style="font-weight:800">${STK[r.status]}</td><td>${r.p}</td><td>${esc(r.ko)}</td><td>${esc(r.key)}</td><td style="text-align:left">${esc(r.name)}</td><td>${esc(r.owner)}</td><td style="text-align:left">${esc(r.dealer)}</td></tr>`;});
   h+=`</tbody><tfoot><tr class="sum"><td colspan="7">합계 ${list2.length}곳</td></tr></tfoot></table></div>`;
+  h+=pager('pgPg',pg2,pgN2,list2.length,PG2);
+  }
   return h+`<div class="foot-note" style="margin-top:14px">MGI PM · 주간보고 엑셀(客户开发现况 · 명세) 기준 · 데이터 ${SRC}</div>`;}
 
 
@@ -1775,6 +1794,9 @@ CN_PART.push(['줄을 누르면 그 줄의 전체 내용이 펼쳐짐 (다시 �
 CN_PART.push(['★ 진한 빨강 = 달성률이 가장 낮은 본부 1곳 (BD·ARi 각각)','★ 深红 = 达成率最低的1个本部 (BD·ARi 分别)']);
 CN_PART.push(['★ 진한 빨강 = 미구매 치과 중 진도관리 비중이 가장 낮은 본부 1곳 (BD·ARi 각각)','★ 深红 = 未购牙科中进度管理占比最低的1个本部 (BD·ARi 分别)']);
 CN_PART.push(['1 PRICE 브랜드별 가격 — 경쟁사 조사표','1 PRICE 各品牌价格 — 竞争对手调查表'],['단위 위안/개 · 보편가 = 조사 건의 중앙값','单位 元/颗 · 普遍价 = 调查条目的中位数'],['대리상 구매가','代理商采购价'],['치과(종단) 구매가','终端采购价'],['환자 시술수가','终端收费'],['최저 ~ 최고','最低 ~ 最高'],['보편가','普遍价'],['조사 건수','调查条数'],['프리미엄 제품별 (수기 입력 · 더블클릭 수정)','高端产品 (手动录入 · 双击修改)']);
+CN_EXACT['1 HQ 본부별 판매현황']='1 HQ 各本部销售现况';CN_EXACT['2 DEALER TOP3 대리상']='2 DEALER TOP3 代理商';CN_EXACT['3 CUSTOMER 본부별 판매고객']='3 CUSTOMER 本部销售客户';CN_EXACT['LIST 판매고객 리스트']='LIST 销售客户清单';
+CN_EXACT['STOCK 본부별 장기미구매']='STOCK 各本部长期未购';
+CN_EXACT['PROGRESS 본부별 영업진도']='PROGRESS 各本部销售进度';
 const CN_ALL=CN_PART.concat(CN_MORE).sort((a,b)=>b[0].length-a[0].length);
 const CN_RE=CN_ALL.map(([k,v])=>[new RegExp(k.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),'g'),v]);
 function cnText(t){const s=t.trim();if(!s||!/[가-힣]/.test(s))return t;if(CN_EXACT[s]!=null)return t.replace(s,CN_EXACT[s]);let o=t;CN_RE.forEach(([re,v])=>{o=o.replace(re,v);});CN_UNIT.forEach(([re,v])=>{o=o.replace(re,v);});return o;}
